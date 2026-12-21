@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KinetiFrame Pack Maker</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10131a;color:#f4f6fb}
+body{max-width:760px;margin:auto;padding:22px}
+main{background:#1a202b;border:1px solid #303a4b;border-radius:18px;padding:20px}
+h1{font-size:1.55rem;margin-top:0}p{color:#c2cada;line-height:1.5}
+label{display:block;margin:16px 0 6px;font-weight:650}
+input,button{font:inherit}input[type=text],input[type=file]{box-sizing:border-box;width:100%;padding:12px;border:1px solid #46536a;border-radius:10px;background:#111722;color:#fff}
+button{margin-top:18px;width:100%;padding:14px;border:0;border-radius:11px;background:#f1a34b;color:#17120b;font-weight:800}
+button:disabled{opacity:.5}
+small{color:#aab5c7}.status{white-space:pre-wrap;margin-top:16px;padding:12px;background:#111722;border-radius:10px;min-height:24px}
+#preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:14px}
+.tile{background:#111722;border-radius:9px;padding:7px;font-size:12px;overflow-wrap:anywhere}
+.tile img{width:100%;aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#333 0 25%,#222 0 50%) 0/16px 16px}
+</style>
+</head>
+<body>
+<main>
+<h1>KinetiFrame Pack Maker</h1>
+<p>Make a <b>.kpack stamp pack</b> from PNG drawings on this device. Images are processed in your browser and are not uploaded.</p>
+<label for="pack">Pack name</label><input id="pack" type="text" maxlength="60" value="Naruto and Itachi poses">
+<label for="author">Author (optional)</label><input id="author" type="text" maxlength="60" placeholder="Your name or channel">
+<label for="files">Choose PNG drawings (up to 200)</label><input id="files" type="file" accept="image/png,.png" multiple>
+<small>Each image is fitted inside a transparent 512 × 512 square. Use one pose or expression per PNG.</small>
+<div id="preview"></div>
+<button id="build" disabled>Create .kpack</button>
+<div class="status" id="status" role="status">Choose PNG images to begin.</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const picker=document.getElementById('files'),build=document.getElementById('build'),status=document.getElementById('status'),preview=document.getElementById('preview');
+let selected=[];
+picker.addEventListener('change',async()=>{
+ selected=Array.from(picker.files||[]);
+ preview.replaceChildren(); build.disabled=true;
+ if(!selected.length){status.textContent='Choose PNG images to begin.';return;}
+ if(selected.length>200){status.textContent='Limit is 200 PNG images. Please choose fewer.';selected=[];return;}
+ let total=0;
+ for(const f of selected){total+=f.size;if(f.size>25*1024*1024){status.textContent=f.name+' is larger than 25 MiB.';selected=[];return;}}
+ if(total>500*1024*1024){status.textContent='Total image size exceeds 500 MiB.';selected=[];return;}
+ const names=selected.map(f=>cleanName(f.name));
+ if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){status.textContent='Two filenames become the same stamp name. Rename them and choose again.';selected=[];return;}
+ try{
+  for(const f of selected){
+   if(!f.type.includes('png')&&!f.name.toLowerCase().endsWith('.png'))throw Error(f.name+' is not a PNG.');
+   const bmp=await createImageBitmap(f);
+   const tile=document.createElement('div');tile.className='tile';
+   const img=document.createElement('img');img.src=URL.createObjectURL(f);tile.append(img,document.createTextNode(cleanName(f.name)));preview.append(tile);
+   bmp.close();
+  }
+  status.textContent=selected.length+' PNG image(s) ready. They will be fitted to 512 × 512.';build.disabled=false;
+ }catch(e){status.textContent='Could not read image: '+e.message;selected=[];}
+});
+function cleanName(name){return name.replace(/\.[^.]+$/,'').replace(/\s+/g,' ').trim().slice(0,40).trim();}
+build.addEventListener('click',async()=>{
+ if(!selected.length||!window.JSZip){status.textContent='Pack library did not load. Check internet and reload this page.';return;}
+ const packName=document.getElementById('pack').value.trim();
+ if(!packName||packName.length>60){status.textContent='Enter a pack name (1–60 characters).';return;}
+ build.disabled=true;status.textContent='Preparing images…';
+ try{
+  const zip=new JSZip(),items=[];
+  for(let i=0;i<selected.length;i++){
+   const f=selected[i],bmp=await createImageBitmap(f),canvas=document.createElement('canvas');
+   canvas.width=512;canvas.height=512;
+   const ctx=canvas.getContext('2d');
+   const scale=Math.min(512/bmp.width,512/bmp.height);
+   const w=Math.round(bmp.width*scale),h=Math.round(bmp.height*scale);
+   ctx.clearRect(0,0,512,512);ctx.drawImage(bmp,(512-w)/2,(512-h)/2,w,h);bmp.close();
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+   if(!blob)throw Error('Could not convert '+f.name);
+   const filename='frame_'+String(i).padStart(3,'0')+'.png';
+   zip.file(filename,blob);
+   items.push({file:filename,index:i,name:cleanName(f.name),desc:''});
+   status.textContent='Preparing '+(i+1)+' / '+selected.length+'…';
+  }
+  zip.file('meta.json',JSON.stringify({pack_name:packName,author:document.getElementById('author').value.trim(),total_items:items.length,canvas_dimension:512,items},null,2));
+  status.textContent='Building ZIP…';
+  const out=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
+  const url=URL.createObjectURL(out),a=document.createElement('a');
+  a.href=url;a.download=packName.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')+'.kpack';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent='Pack created: '+items.length+' drawing(s). Check your Downloads folder, then import the .kpack through KinetiFrame Library. Keep your original project unchanged until import is confirmed.';
+ }catch(e){status.textContent='Could not create pack: '+e.message;}
+ build.disabled=false;
+});
+</script>
+</body>
+</html>
