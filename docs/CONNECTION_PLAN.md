@@ -2,38 +2,47 @@
 
 ## Confirmed constraints
 
-KinetiFrame's README describes it as an offline Android app with no account or cloud service. Its project data lives in app-private storage while editing. A share/backup operation produces a portable `.kframe` ZIP archive.
+KinetiFrame is an offline-first Android app. It has no built-in account or cloud service. Editing data lives in app-private storage; sharing/backing up a project creates a portable .kframe ZIP archive.
 
-Therefore, ChatGPT cannot directly manipulate the running editor merely because this GitHub repository exists. The integration must use an explicit hand-off boundary.
+A GitHub connection alone cannot control the app running on a phone. The first integration therefore uses explicit file hand-off. Direct device control would require a device-side component or a supported app API, plus authenticated transport.
 
 ## Staged plan
 
-### Phase 0 — inspect and document (in progress)
+### Phase 0 — inspect and document (complete)
 
-- Record the upstream file-format facts.
-- Add a read-only archive inspector.
-- Add tests for malformed archives and unsafe paths.
+- Recorded upstream archive and model facts.
+- Added a read-only .kframe structural inspector.
+- Added tests for malformed archives and unsafe paths.
 
-### Phase 1 — portable project hand-off
+### Phase 1 — portable asset hand-off (implemented; phone verification pending)
 
-- Learn the exact JSON models and required fields from upstream source and compatibility tests.
-- Create a small, versioned interchange format for generated frames, timing, canvas size and scene notes.
-- Add a converter only after the exact KinetiFrame document model is verified.
+- Added bridge/kpack_builder.py to create a documented .kpack stamp pack from square PNG artwork.
+- Added tests for pack layout, dimensions, duplicate names and overwrite protection.
+- Added docs/KPACK_WORKFLOW.md with the KinetiFrame Library import workflow.
+- Added GitHub Actions configuration to run Python unit tests on pushes and pull requests.
+
+A .kpack is a reusable stamp pack, not a complete animation project. It reduces repeated image imports but does not automatically create a timeline or animate a scene. The first real-device test is still required.
+
+### Phase 2 — native project interchange
+
+- Obtain a real .kframe exported by the user, only with their explicit choice.
+- Verify the full nested project model, frame PNG naming, layer data, linked cels, snapshots and dependencies against upstream source.
+- Implement a converter only after the schema and compatibility behavior are covered by tests.
 - Import through KinetiFrame's normal project-import flow; never write into private app storage.
 
-### Phase 2 — ChatGPT tool interface
+### Phase 3 — ChatGPT tool interface
 
 - Expose safe operations such as inspect archive, list assets, validate interchange package and prepare a project bundle.
 - Keep file operations scoped to an explicitly supplied project/package.
 - Return a clear preview/summary before any operation that changes a project.
 
-### Phase 3 — optional Android companion
+### Phase 4 — optional Android companion
 
-A future companion could receive authenticated commands and exchange files with the phone. This requires a reachable HTTPS endpoint or a user-mediated file hand-off. Do not expose an unauthenticated Android service to the public internet.
+A future companion or modified KinetiFrame build could receive authenticated commands and exchange files with the phone. This requires a reachable HTTPS endpoint or a user-mediated file hand-off. Do not expose an unauthenticated Android service to the public internet. A companion app would also need to be installed by the user; it cannot silently attach itself to the existing app.
 
 ## Important limitation
 
-A hosted ChatGPT integration cannot automatically reach a phone's localhost or private Wi-Fi address. A device-side component, secure relay/tunnel, or manual file import is required. The simplest reliable first milestone is file-based hand-off.
+A hosted ChatGPT integration cannot automatically reach a phone's localhost or private Wi-Fi address. A device-side component, secure relay/tunnel, or manual file import is required. The current v1 uses manual file hand-off.
 
 ## Security rules
 
