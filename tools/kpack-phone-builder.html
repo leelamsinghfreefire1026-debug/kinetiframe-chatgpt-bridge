@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171923"><title>KinetiFrame Pack Builder</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#10131b;color:#f4f5f7}
+*{box-sizing:border-box}body{margin:0;padding:20px;max-width:760px;margin-inline:auto}
+h1{font-size:1.55rem;margin:.3rem 0}.sub{color:#b9c0cc;line-height:1.5}
+.card{background:#1b2130;border:1px solid #343d50;border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;font-weight:600;margin:12px 0 6px}input,button{font:inherit}
+input[type=text],input[type=file]{width:100%;padding:12px;border-radius:9px;border:1px solid #566176;background:#111722;color:#fff}
+button{border:0;border-radius:10px;padding:13px 16px;background:#f4a340;color:#171923;font-weight:750;width:100%;margin-top:14px}
+button:disabled{opacity:.45}small,.muted{color:#aeb7c6}.item{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #343d50}
+.item img{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:6px}.item input{min-width:0}
+#status{white-space:pre-wrap;line-height:1.5}.good{color:#8fe0a5}.bad{color:#ff9b9b}
+</style></head>
+<body>
+<h1>KinetiFrame Pack Builder</h1>
+<p class="sub">Create a .kpack stamp pack on your phone from square PNG drawings. Files stay in this browser; nothing is uploaded. This makes a reusable Library pack, not an animated .kframe project.</p>
+<div class="card">
+<label for="pack">Pack name</label><input id="pack" type="text" maxlength="60" value="Character poses">
+<label for="author">Author (optional)</label><input id="author" type="text" maxlength="80" placeholder="Your name or channel">
+<label for="files">Choose PNG drawings</label><input id="files" type="file" accept="image/png,.png" multiple>
+<p class="muted">Use 1–200 square PNGs, each exactly 512 × 512 pixels. Transparent backgrounds are recommended. Choose images in the order you want them.</p>
+<div id="items" class="muted">No images selected yet.</div>
+<button id="build" disabled>Create .kpack</button>
+<div id="status" role="status" aria-live="polite"></div>
+</div>
+<p class="muted">Safety: the tool only reads selected PNGs and downloads a new ZIP. It does not access KinetiFrame's private storage or change existing projects.</p>
+<script>
+const fileInput=document.getElementById('files'),itemsEl=document.getElementById('items'),buildBtn=document.getElementById('build'),statusEl=document.getElementById('status');
+let chosen=[];
+const enc=new TextEncoder();
+function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return(c^0xffffffff)>>>0}
+function u16(n){return[n&255,(n>>>8)&255]} function u32(n){return[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255]}
+function join(parts){let size=parts.reduce((s,p)=>s+p.length,0),out=new Uint8Array(size),at=0;for(const p of parts){out.set(p,at);at+=p.length}return out}
+function cleanName(s){return s.replace(/\.png$/i,'').replace(/\s+/g,' ').trim().slice(0,40)}
+function safeBase(s){return s.toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'')||'character-pack'}
+function zipStore(entries){
+ let locals=[],centrals=[],offset=0;
+ for(const e of entries){const name=enc.encode(e.name),data=e.data,crc=crc32(data),flags=0x0800;
+  const local=join([new Uint8Array([0x50,0x4b,3,4]),new Uint8Array(u16(20)),new Uint8Array(u16(flags)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u32(crc)),new Uint8Array(u32(data.length)),new Uint8Array(u32(data.length)),new Uint8Array(u16(name.length)),new Uint8Array(u16(0)),name,data]);
+  locals.push(local);
+  const central=join([new Uint8Array([0x50,0x4b,1,2]),new Uint8Array(u16(20)),new Uint8Array(u16(20)),new Uint8Array(u16(flags)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u32(crc)),new Uint8Array(u32(data.length)),new Uint8Array(u32(data.length)),new Uint8Array(u16(name.length)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u32(0)),new Uint8Array(u32(offset)),name]);
+  centrals.push(central);offset+=local.length;
+ }
+ const centralBytes=join(centrals),end=join([new Uint8Array([0x50,0x4b,5,6]),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(entries.length)),new Uint8Array(u16(entries.length)),new Uint8Array(u32(centralBytes.length)),new Uint8Array(u32(offset)),new Uint8Array(u16(0))]);
+ return new Blob([...locals,centralBytes,end],{type:'application/zip'});
+}
+async function dimensions(file){const b=new Uint8Array(await file.slice(0,24).arrayBuffer());if(b.length!==24||[137,80,78,71,13,10,26,10].some((v,i)=>b[i]!==v)||String.fromCharCode(...b.slice(12,16))!=='IHDR')throw Error(file.name+': not a valid PNG header');const v=new DataView(b.buffer);return[v.getUint32(16),v.getUint32(20)]}
+fileInput.addEventListener('change',async()=>{chosen=Array.from(fileInput.files||[]);statusEl.textContent='';buildBtn.disabled=true;itemsEl.textContent='Checking PNG files…';try{if(chosen.length<1||chosen.length>200)throw Error('Choose between 1 and 200 PNG images.');const rows=[];for(const f of chosen){const [w,h]=await dimensions(f);if(w!==512||h!==512)throw Error(f.name+' is '+w+'×'+h+'; expected 512×512.');if(f.size>25*1024*1024)throw Error(f.name+' exceeds 25 MiB.');rows.push({file:f,name:cleanName(f.name)})}if(chosen.reduce((n,f)=>n+f.size,0)>500*1024*1024)throw Error('Selected files exceed 500 MiB total.');if(new Set(rows.map(x=>x.name.toLowerCase())).size!==rows.length)throw Error('Two filenames produce the same stamp name. Rename one file and choose again.');itemsEl.replaceChildren(...rows.map((r,i)=>{const d=document.createElement('div');d.className='item';const img=document.createElement('img');img.src=URL.createObjectURL(r.file);const inp=document.createElement('input');inp.type='text';inp.maxLength=40;inp.value=r.name;inp.setAttribute('aria-label','Drawing '+(i+1)+' name');inp.addEventListener('input',()=>{r.name=inp.value.trim()});d.append(img,inp);return d}));buildBtn.disabled=false;statusEl.textContent=chosen.length+' PNG file(s) ready.'}catch(e){chosen=[];itemsEl.textContent='No valid image set.';statusEl.className='bad';statusEl.textContent=e.message}});
+buildBtn.addEventListener('click',async()=>{try{const packName=document.getElementById('pack').value.trim();if(!packName||packName.length>60)throw Error('Pack name must contain 1–60 characters.');if(chosen.length===0)throw Error('Choose PNG files first.');const rows=Array.from(itemsEl.querySelectorAll('input')).map((x,i)=>({file:chosen[i],name:x.value.trim()}));if(rows.some(x=>!x.name||x.name.length>40))throw Error('Each drawing name must contain 1–40 characters.');if(new Set(rows.map(x=>x.name.toLowerCase())).size!==rows.length)throw Error('Drawing names must be unique.');buildBtn.disabled=true;statusEl.className='';statusEl.textContent='Building ZIP…';const manifest={pack_name:packName,author:document.getElementById('author').value.trim(),total_items:rows.length,canvas_dimension:512,items:rows.map((r,i)=>({file:'frame_'+String(i).padStart(3,'0')+'.png',index:i,name:r.name,desc:''}))};const entries=[{name:'meta.json',data:enc.encode(JSON.stringify(manifest,null,2))}];for(let i=0;i<rows.length;i++)entries.push({name:manifest.items[i].file,data:new Uint8Array(await rows[i].file.arrayBuffer())});const blob=zipStore(entries),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=safeBase(packName)+'.kpack';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);statusEl.className='good';statusEl.textContent='Created '+a.download+' ('+Math.round(blob.size/1024)+' KB). Check your Downloads folder, then import it through KinetiFrame Library.'}catch(e){statusEl.className='bad';statusEl.textContent=e.message}finally{buildBtn.disabled=false}});
+</script></body></html>
