@@ -1,88 +1,82 @@
 # KinetiFrame ChatGPT Bridge
 
-An open-source, Android-first companion project to help ChatGPT prepare assets for KinetiFrame.
+An Android-first companion project for preparing reusable 2D artwork assets for KinetiFrame.
 
-**Status: Browser-based .kpack creation tool added; phone import and end-to-end verification are still pending.** This is not a live ChatGPT-to-Android connection.
+**Status:** a browser-based \`.kpack\` builder has been added to the repository. It has not yet been deployed as a hosted website or verified in KinetiFrame on a phone. This is not a live ChatGPT-to-Android connection.
 
-## Goal
+## What's included
 
-ChatGPT helps plan scenes and prepare original artwork/assets. This bridge packages and validates those assets. KinetiFrame remains the animation editor and renderer; audio can be added later in a separate video editor.
+- \`tools/kpack-phone-builder.html\`: phone-friendly browser tool. Select square PNGs, name the drawings, and create a KinetiFrame stamp pack locally in the browser.
+- \`bridge/kpack_builder.py\`: command-line \`.kpack\` builder.
+- \`bridge/kpack_validator.py\`: read-only \`.kpack\` validator.
+- \`bridge/kframe_inspect.py\`: read-only \`.kframe\` archive inspector.
+- \`tests/\`: unit tests for the Python utilities.
+- \`docs/ANDROID_PHONE_QUICKSTART.md\`: phone-first import guide.
+- \`docs/KPACK_WORKFLOW.md\`: stamp-pack workflow.
+- \`docs/CONNECTION_PLAN.md\`: staged integration plan and limitations.
 
-## What's in this repository
+## Phone pack-builder requirements
 
-- `tools/pack-maker.html`: phone-friendly browser tool that fits selected PNGs into transparent 512 × 512 squares and creates a .kpack locally in the browser.
-- `bridge/kframe_inspect.py`: read-only structural inspector for a .kframe ZIP archive.
-- `bridge/kpack_builder.py`: command-line builder for KinetiFrame .kpack stamp packs.
-- `bridge/kpack_validator.py`: read-only validation of a .kpack archive before import.
-- `tests/`: unit tests for archive inspection, pack creation and pack validation.
-- `docs/ANDROID_PHONE_QUICKSTART.md`: phone-first import instructions.
-- `docs/CONNECTION_PLAN.md`: staged integration architecture and constraints.
-- `docs/KFRAME_FORMAT_NOTES.md`: confirmed details about native project archives.
-- `docs/KPACK_WORKFLOW.md`: build and import workflow.
-- `docs/KPACK_VALIDATION.md`: validator behavior and limits.
-- `docs/KPACK_UPSTREAM_COMPATIBILITY.md`: compatibility notes checked against upstream source.
+- One to 200 PNG images, each exactly 512 × 512 pixels.
+- Transparent backgrounds are recommended for character cutouts.
+- Each file becomes one reusable stamp drawing; filenames provide default drawing names.
+- The page checks PNG decoding and dimensions in the browser and creates a ZIP download.
+- The selected artwork is processed locally by the page; it is not uploaded to a server.
 
-## Phone workflow
+To use it, obtain \`tools/kpack-phone-builder.html\` from this repository and open the HTML file in a browser that permits local files. Select the PNG drawings, set the pack name, then tap **Create .kpack**. The source page is not yet hosted as a public website, so opening it directly on Android may require a file manager/browser that supports local HTML files.
 
-1. Open `tools/pack-maker.html` in a browser that can run local HTML files (the JSZip library is loaded from a CDN, so internet is needed while creating the pack).
-2. Choose one or more PNG drawings. The page processes them locally in the browser; it does not upload the images.
-3. Give the pack a name and tap **Create .kpack**.
-4. Find the downloaded .kpack in Downloads and import it through KinetiFrame's Library.
-5. Test with a duplicate or empty project first. Do not overwrite your original work.
+After download, import the \`.kpack\` through KinetiFrame's Library. Test with a duplicate or empty project first. Exact menu labels can vary by app version.
 
-The page is committed as source code; this repository has not yet been configured to host it as a public web app. If opening a local HTML file is inconvenient on Android, a GitHub Pages deployment is a separate next step.
+## Command-line workflow
 
-## Desktop / command-line quick start
+Requires Python 3.10+ and no third-party Python packages.
 
-Requires Python 3.10+; no third-party Python packages are needed.
+Build a pack:
 
-Inspect a project archive:
-
-```bash
-python bridge/kframe_inspect.py path/to/project.kframe
-```
-
-Build a reusable stamp pack from 512 × 512 PNGs:
-
-```bash
+\`\`\`bash
 python bridge/kpack_builder.py pose_idle.png pose_run.png pose_guard.png \
-  --name "Naruto poses" --canvas 512 --output Naruto-poses.kpack
-```
+  --name "Character poses" --canvas 512 --output character-poses.kpack
+\`\`\`
 
-Validate it before importing:
+Validate it:
 
-```bash
-python bridge/kpack_validator.py Naruto-poses.kpack
-```
+\`\`\`bash
+python bridge/kpack_validator.py character-poses.kpack
+\`\`\`
 
-Run tests locally:
+Inspect a native project archive:
 
-```bash
+\`\`\`bash
+python bridge/kframe_inspect.py path/to/project.kframe
+\`\`\`
+
+Run the Python tests:
+
+\`\`\`bash
 python -m unittest discover -s tests -v
-```
+\`\`\`
 
-The builder refuses to overwrite an existing output unless `--force` is explicitly supplied. The validator never extracts or modifies the archive. Tests have not yet been run in this workflow.
+**Testing status:** the Python tests and browser ZIP generation have not yet been run in this workflow. Do not treat a generated pack as confirmed until it imports successfully in KinetiFrame.
 
-## Current scope
+## Scope and safety
 
-- Android / 2D workflow only.
-- Free and open-source components where practical.
-- No 3D pipeline or audio generation.
-- No direct remote control of the phone.
-- No automatic overwrite of a user's project.
-- No upload of project assets by the browser pack maker.
+- 2D only for now; no 3D or audio pipeline.
+- The \`.kpack\` is a reusable Library stamp pack, not a native animated \`.kframe\` project.
+- No remote access to KinetiFrame's private Android storage.
+- No automatic edits or overwrites of existing animation projects.
+- A direct ChatGPT/app connection would require a separate Android-side integration and is not implemented.
 
 ## Next milestones
 
-1. Make the browser pack maker easy to open on Android (GitHub Pages or another static host).
-2. Create consistent original Naruto and Itachi pose artwork.
-3. Build a pack and verify its import in the real Android app.
-4. Run the Python unit tests and fix any failures.
-5. Explore a secure ChatGPT tool interface and optional Android companion.
+1. Make the phone builder easy to open, ideally through a static hosted page.
+2. Prepare consistent original character pose artwork.
+3. Build a \`.kpack\` and verify import on the actual Android app.
+4. Run the Python test suite and fix any failures.
+5. Only then evaluate a secure ChatGPT tool interface or Android companion.
 
-## Upstream project
+## Upstream
 
-[KinetiFrame](https://github.com/DonnC/kinetiframe) is a separate project by its original maintainers. This repository is an independent companion effort and does not imply endorsement or an official integration.
+[KinetiFrame](https://github.com/DonnC/kinetiframe) is a separate open-source project. This companion repository is independent and is not an official integration.
 
 ## License
 
