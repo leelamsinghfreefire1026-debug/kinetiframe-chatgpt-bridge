@@ -1,25 +1,28 @@
 # KinetiFrame ChatGPT Bridge
 
-An open-source, Android-first project to make KinetiFrame animation projects easier to create and manage with ChatGPT.
+An open-source, Android-first companion project to help ChatGPT prepare assets for KinetiFrame.
 
-**Current status: Bridge v1 — safe stamp-pack hand-off implemented.** This is not yet a live ChatGPT-to-Android connection.
+**Status: Bridge v1 file hand-off implemented; phone import and test execution still need verification.** This is not a live ChatGPT-to-Android connection.
 
 ## Goal
 
-Build a workflow in which ChatGPT can help plan scenes, generate original character artwork and frame assets, prepare reusable animation assets, and hand those assets to KinetiFrame. KinetiFrame remains the animation editor and renderer; CapCut can be used later for final audio and editing.
+ChatGPT helps plan scenes and prepare original artwork/assets. This bridge packages and validates those assets. KinetiFrame remains the animation editor and renderer; audio can be added later in a separate video editor.
 
 ## Why a bridge is needed
 
-KinetiFrame is an offline-first Android application. Its projects are stored on the device. A GitHub connection alone cannot control the app running on a phone. The first integration therefore uses explicit file hand-off; an optional authenticated device-side companion can be researched later.
+KinetiFrame is offline-first and stores projects on the Android device. A GitHub connection alone cannot control the app on a phone. The first integration therefore uses explicit file hand-off. A direct connection would need a separately installed device-side component and authenticated transport.
 
 ## What's in this repository
 
 - `bridge/kframe_inspect.py`: read-only structural inspector for a `.kframe` ZIP archive.
-- `bridge/kpack_builder.py`: creates a documented KinetiFrame `.kpack` stamp pack from square PNG artwork.
-- `tests/`: tests for archive inspection and stamp-pack creation.
+- `bridge/kpack_builder.py`: builds a KinetiFrame `.kpack` stamp pack from square PNG artwork.
+- `bridge/kpack_validator.py`: read-only validation of a `.kpack` archive before import.
+- `tests/`: unit tests for archive inspection, pack creation and pack validation.
 - `docs/CONNECTION_PLAN.md`: staged integration architecture and constraints.
-- `docs/KFRAME_FORMAT_NOTES.md`: confirmed details about the native project archive.
-- `docs/KPACK_WORKFLOW.md`: how to build and import stamp packs.
+- `docs/KFRAME_FORMAT_NOTES.md`: confirmed details about native project archives.
+- `docs/KPACK_WORKFLOW.md`: build and import workflow.
+- `docs/KPACK_VALIDATION.md`: validator behavior and limits.
+- `docs/KPACK_UPSTREAM_COMPATIBILITY.md`: compatibility notes checked against upstream source.
 
 ## Quick start
 
@@ -38,29 +41,36 @@ python bridge/kpack_builder.py pose_idle.png pose_run.png pose_guard.png \
   --name "Naruto poses" --canvas 512 --output Naruto-poses.kpack
 ```
 
-Run tests:
+Validate it before importing:
+
+```bash
+python bridge/kpack_validator.py Naruto-poses.kpack
+```
+
+Run tests locally:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The stamp-pack builder does not modify a source image or an existing project. It refuses to overwrite an existing output unless `--force` is explicitly supplied.
+The builder refuses to overwrite an existing output unless `--force` is explicitly supplied. The validator never extracts or modifies the archive.
 
 ## Current scope
 
 - Android / 2D workflow only.
 - Free and open-source components where practical.
-- No 3D pipeline.
-- No audio generation; audio can be added later in a video editor.
+- No 3D pipeline or audio generation.
 - No direct remote control of the phone.
-- Never overwrite a user's existing project automatically.
+- No automatic overwrite of a user's project.
+- No upload of project assets unless the user explicitly chooses to share them.
 
 ## Next milestones
 
 1. Generate consistent transparent character poses.
-2. Build and test Naruto and Itachi stamp packs in the real Android app.
-3. Verify the exact project schema against a user-exported sample before attempting native `.kframe` generation.
-4. Explore a secure ChatGPT tool interface and optional device companion.
+2. Build and validate Naruto and Itachi stamp packs.
+3. Import a test pack in the real Android app and confirm the exact UI flow.
+4. Verify native `.kframe` generation only against a user-exported fixture and complete schema tests.
+5. Explore a secure ChatGPT tool interface and optional Android companion.
 
 ## Upstream project
 
