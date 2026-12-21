@@ -17,7 +17,7 @@ KinetiFrame is an offline-first Android application. Its projects are stored on 
 - `bridge/kframe_inspect.py`: read-only inspector for a `.kframe` ZIP archive.
 - `tests/`: tests for archive validation and safe path handling.
 - `docs/CONNECTION_PLAN.md`: staged integration architecture and constraints.
-- `docs/KFRAME_FORMAT_NOTES.md`: facts confirmed from KinetiFrame's published format documentation.
+- `docs/KFRAME_FORMAT_NOTES.md`: confirmed details from KinetiFrame's published Kotlin models and format documentation.
 
 ## Quick start
 
@@ -25,6 +25,7 @@ Requires Python 3.10+; no third-party packages are needed.
 
 ```bash
 python bridge/kframe_inspect.py path/to/project.kframe
+python -m unittest discover -s tests -v
 ```
 
 The inspector lists archive entries and reports whether the expected project metadata files are present. It does not modify the archive, render animation, or claim that a project is fully valid according to KinetiFrame's internal Kotlin models.
