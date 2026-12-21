@@ -2,9 +2,9 @@
 
 ## Confirmed constraints
 
-KinetiFrame is an offline-first Android app. It has no built-in account or cloud service. Editing data lives in app-private storage; sharing/backing up a project creates a portable .kframe ZIP archive.
+KinetiFrame is an offline-first Android app. Editing data lives in app-private storage; sharing/backing up a project creates a portable .kframe ZIP archive. The app has no built-in account or cloud service.
 
-A GitHub connection alone cannot control the app running on a phone. The first integration therefore uses explicit file hand-off. Direct device control would require a device-side component or a supported app API, plus authenticated transport.
+A GitHub connection alone cannot control the app running on a phone. The first integration therefore uses explicit file hand-off. Direct device control would require a separately installed device-side component or a modified app build, plus authenticated transport.
 
 ## Staged plan
 
@@ -14,14 +14,15 @@ A GitHub connection alone cannot control the app running on a phone. The first i
 - Added a read-only .kframe structural inspector.
 - Added tests for malformed archives and unsafe paths.
 
-### Phase 1 — portable asset hand-off (implemented; phone verification pending)
+### Phase 1 — portable stamp-pack hand-off (implemented; real-phone verification pending)
 
 - Added bridge/kpack_builder.py to create a documented .kpack stamp pack from square PNG artwork.
-- Added tests for pack layout, dimensions, duplicate names and overwrite protection.
-- Added docs/KPACK_WORKFLOW.md with the KinetiFrame Library import workflow.
-- Added GitHub Actions configuration to run Python unit tests on pushes and pull requests.
+- Added bridge/kpack_validator.py to validate pack structure before import without extracting files.
+- Added tests for pack layout, image dimensions, manifest data, unsafe paths, duplicate entries, unlisted files and PNG CRC errors.
+- Added import and upstream compatibility notes.
+- Added a manual GitHub Actions workflow. It is intentionally manual to conserve the user's free Actions minutes.
 
-A .kpack is a reusable stamp pack, not a complete animation project. It reduces repeated image imports but does not automatically create a timeline or animate a scene. The first real-device test is still required.
+A .kpack is a reusable stamp pack, not a complete animation project. It does not create a timeline or animate a scene automatically. Real-device import still needs to be tested.
 
 ### Phase 2 — native project interchange
 
@@ -38,11 +39,11 @@ A .kpack is a reusable stamp pack, not a complete animation project. It reduces 
 
 ### Phase 4 — optional Android companion
 
-A future companion or modified KinetiFrame build could receive authenticated commands and exchange files with the phone. This requires a reachable HTTPS endpoint or a user-mediated file hand-off. Do not expose an unauthenticated Android service to the public internet. A companion app would also need to be installed by the user; it cannot silently attach itself to the existing app.
+A future companion or modified KinetiFrame build could receive authenticated commands and exchange files with the phone. This requires a reachable HTTPS endpoint or user-mediated file hand-off. Do not expose an unauthenticated Android service to the public internet. A companion app would also need to be installed by the user; it cannot silently attach itself to the existing app.
 
 ## Important limitation
 
-A hosted ChatGPT integration cannot automatically reach a phone's localhost or private Wi-Fi address. A device-side component, secure relay/tunnel, or manual file import is required. The current v1 uses manual file hand-off.
+A hosted ChatGPT integration cannot automatically reach a phone's localhost or private Wi-Fi address. A device-side component, secure relay/tunnel, or manual file hand-off is required. The current v1 uses manual file hand-off.
 
 ## Security rules
 
