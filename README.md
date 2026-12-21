@@ -23,7 +23,9 @@ An Android-first companion project for preparing reusable 2D artwork assets for 
 - The page checks PNG decoding and dimensions in the browser and creates a ZIP download.
 - The selected artwork is processed locally by the page; it is not uploaded to a server.
 
-To use it, obtain \`tools/kpack-phone-builder.html\` from this repository and open the HTML file in a browser that permits local files. Select the PNG drawings, set the pack name, then tap **Create .kpack**. The source page is not yet hosted as a public website, so opening it directly on Android may require a file manager/browser that supports local HTML files.
+**Open the phone builder:** https://raw.githack.com/leelamsinghfreefire1026-debug/kinetiframe-chatgpt-bridge/main/tools/kpack-phone-builder.html
+
+This uses a third-party static-file proxy to render the public HTML file in your browser. It may show a confirmation page before opening the HTML. The builder processes selected artwork in the browser and does not upload it. If the link is unavailable, download `tools/kpack-phone-builder.html` from this repository and open it locally in a browser that supports local HTML files.
 
 After download, import the \`.kpack\` through KinetiFrame's Library. Test with a duplicate or empty project first. Exact menu labels can vary by app version.
 
